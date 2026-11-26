@@ -317,9 +317,9 @@ acceptance state; this section carries the implementation traps.
   base58 address (`[1-9A-HJ-NP-Za-km-z]`), so replacing "Coming soon"
   with the Pump.fun mint is the only edit needed for copying to work.
   Then point `.token-buy` at `https://pump.fun/coin/<mint>` instead of the
-  Pump.fun home page. The nav X link is a placeholder (`https://x.com/`)
-  until the profile is live; update its href, aria-label, and title
-  together. Copy-funding copy must stay honest: fees pay development.
+  Pump.fun home page. The nav X link points at
+  <https://x.com/pythosol>; keep its href, aria-label, and title in step.
+  Copy-funding copy must stay honest: fees pay development.
 - `button[hidden] { display: none; }` and `.tabs[hidden] { display: none; }`
   are required: author `display: inline-flex` / `flex` beats the UA hidden
   rule, so the Compile button or output tabs would otherwise reappear.

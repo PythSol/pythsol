@@ -106,7 +106,7 @@ def test_playground_check_emit_and_rejects_secrets(playground: str) -> None:
     assert b'class="nav-links"' in html
     assert b'class="nav-end"' in html
     assert b'id="i-x"' in html
-    assert b'href="https://x.com/"' in html
+    assert b'href="https://x.com/pythosol"' in html
     assert b'href="#token"' in html
     assert b'href="#roadmap"' in html
     assert b'class="hero hero-landing"' in html

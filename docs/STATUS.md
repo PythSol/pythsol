@@ -13,8 +13,8 @@ A short pointer is `AGENTS.md` at the repo root.
 2. **Push-to-deploy** — the root Vercel build is verified. Connect GitHub to
    the Vercel account, then run `vercel git connect --scope
    rehmandakat67-3497`.
-3. **X + Pump.fun** — the X link is `https://x.com/` until the real profile
-   exists; `#token-ca` shows "Coming soon" until the mint is supplied.
+3. **Pump.fun** — the X link is live at <https://x.com/pythosol>;
+   `#token-ca` shows "Coming soon" until the mint is supplied.
 4. **Published audit** — needs an external auditor. Benchmarks and Lighthouse
    are measured and recorded.
 
