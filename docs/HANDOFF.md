@@ -14,8 +14,8 @@ are immutable.
 
 Live since 2026-11-01 (see `docs/guides/hosting.md` for URL truth and deploy
 traps): **one Vercel project** at `https://www.pythsol.com` — `/` landing,
-`/playground` (check/emit serverless, compile returns 403 with Docker
-guidance by design), `/docs/...` Starlight (rebuilt with `base: /docs`).
+`/playground` (check/emit serverless; Compile posts to the Render host;
+Vercel `/v1/compile` stays 403), `/docs/...` Starlight (rebuilt with `base: /docs`).
 The domain is registered at NameCheap with its zone on Cloudflare: apex A →
 `216.198.79.1`, `www` CNAME → `4ef91b6d76096047.vercel-dns-017.com`. The
 alias `https://pythsol.vercel.app` still resolves. Source of these deploys:
@@ -29,8 +29,8 @@ succeeds and a `--prebuilt` preview serves the site and `/v1/check`.
 Push-to-deploy only needs the Vercel account to connect GitHub
 (`vercel git connect` returns 400 until then); see build-queue item 8 in
 `docs/STATUS.md`.
-Render (full compile container) is staged in `Spikes/tools/render-service.ps1`
-and blocked on a dashboard payment card. The Vercel Python runtime serves one
+Render full compile is live on the free instance
+`https://pythsol-playground.onrender.com`. A paid plan still needs a card. The Vercel Python runtime serves one
 entrypoint (`deploy/vercel/index.py`, exact `def app(environ, start_response)`
 signature) and routes all paths to it — including the docs static files —
 legacy `api/*.py` files and legacy `routes` are kept only as reference for
@@ -121,14 +121,13 @@ acceptance state; this section carries the implementation traps.
    token fixture / `token_transfer`. `multisig` and `poll` are also CLI
    templates under `src/pythsol/cli/template_programs/`; keep the example and
    the template copy identical when editing either.
-4. **Full-compile playground on Render** — docs + check/emit are live on
-   Vercel (see above). Render is blocked on the account billing card at
-   `https://dashboard.render.com/billing`; once added, run
-   `Spikes/tools/render-service.ps1` (repo URL
-   `https://github.com/PythSol/pythsol`, Dockerfile `deploy/Dockerfile`,
-   health `/healthz`, plan `starter`). Do not fake a URL while it is down.
-   Compile.policy stays: no `/v1/compile` on `--public` unless
-   `--allow-compile`; the Vercel endpoints answer 403 with guidance.
+4. **Full-compile playground on Render** — live at
+   `https://pythsol-playground.onrender.com` (free; sleeps when idle).
+   The public playground posts there. Vercel `/v1/compile` stays 403.
+   A paid always-on plan needs a card at
+   `https://dashboard.render.com/billing` (the API returns 402).
+   Compile policy stays: no `/v1/compile` on `--public` unless
+   `--allow-compile`. The public origins are allowed to call the host.
 5. **In-browser SBF / WASM clang / second IR / docs i18n** — Phase 11, not
    scheduled. Starlight warns that the `i18n` collection is empty. That is
    expected.
@@ -154,10 +153,9 @@ acceptance state; this section carries the implementation traps.
 9. **Starlight vs CLI docs** — `pythsol serve` `/docs` is
    `src/pythsol/playground/docs.html`. The long site is `web/docs`. Keep both
    honest and in sync when language facts change.
-10. **Deploy-to-Devnet button** — user-approved direction after go-live:
-    playground "Deploy" action that runs the bpf_loader upgradeable flow
-    client-side via solana web3.js (program + IDL), pointing at Devnet RPC,
-    with the wallet in the browser. Build this after Render goes live.
+10. **Deploy-to-Devnet button** — done in the playground. After Compile, Deploy
+    runs the upgradeable loader in the browser wallet against Devnet and
+    records the IDL sha256 in a memo. Mainnet is not offered.
 11. **Push-to-deploy trigger** — the repo-root build is ready and verified;
     the remaining step is account-level: connect GitHub to the Vercel
     account, then `vercel git connect --scope rehmandakat67-3497` in the

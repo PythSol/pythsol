@@ -2,10 +2,12 @@ const source = document.getElementById("source");
 const out = document.getElementById("out");
 const example = document.getElementById("example");
 const tabs = document.getElementById("tabs");
-const buttons = ["check", "emit", "compile"].map((id) => document.getElementById(id));
+const buttons = ["check", "emit", "compile", "deploy"].map((id) => document.getElementById(id));
 const tabButtons = ["c", "idl", "client"].map((id) => document.getElementById("tab-" + id));
 const views = { c: "", idl: "", client: "" };
 let cursor = "";
+let compileEndpoint = "/v1/compile";
+let lastBuild = null;
 
 /* One consumer of the output surface: the state class adds a colored
    edge to the text, which always carries the meaning itself. */
@@ -159,6 +161,13 @@ async function post(path, body, label) {
 }
 
 function render(path, status, payload) {
+  if (path.endsWith("/v1/compile") && (payload.ok === false || (payload.diagnostics && payload.diagnostics.length))) {
+    lastBuild = null;
+    const deploy = document.getElementById("deploy");
+    if (deploy) {
+      deploy.hidden = true;
+    }
+  }
   if (payload.diagnostics && payload.diagnostics.length) {
     closeTabs();
     return { text: formatDiagnostics(payload.diagnostics), state: "on-diag" };
@@ -185,13 +194,30 @@ function render(path, status, payload) {
     flash("emit", "C ready");
     return { text: views.c, state: "on-ok" };
   }
-  if (path === "/v1/compile") {
-    closeTabs();
+  if (path.endsWith("/v1/compile")) {
+    lastBuild = payload.so_base64 ? payload : null;
+    const deploy = document.getElementById("deploy");
+    if (deploy) {
+      deploy.hidden = !payload.so_base64;
+    }
+    if (payload.idl || payload.client || payload.c) {
+      openTabs({
+        c: payload.c || "",
+        idl: payload.idl || "",
+        client: payload.client || "",
+      });
+    } else {
+      closeTabs();
+    }
     flash("compile", "\u2713 Built");
-    return {
-      text: "Built program.so\nsha256 " + payload.so_sha256 + "\ncache " + payload.cache,
-      state: "on-ok",
-    };
+    const summary =
+      "Built program.so\nsha256 " +
+      payload.so_sha256 +
+      "\ncache " +
+      payload.cache +
+      "\n\nDeploy to Devnet sends this program from your browser wallet. Devnet only.";
+    cursor = summary;
+    return { text: summary, state: "on-ok" };
   }
   closeTabs();
   return { text: "Done.", state: "on-ok" };
@@ -226,14 +252,65 @@ document.getElementById("emit").addEventListener("click", () => {
 });
 
 document.getElementById("compile").addEventListener("click", () => {
-  post("/v1/compile", { source: source.value, filename: "program.py" }, "Compiling… this can take a moment.");
+  post(
+    compileEndpoint,
+    { source: source.value, filename: "program.py" },
+    "Compiling… the compiler host can take a minute to wake.",
+  );
+});
+
+document.getElementById("deploy").addEventListener("click", async () => {
+  if (!lastBuild || !lastBuild.so_base64) {
+    show("Compile the program first.", "on-info");
+    return;
+  }
+  if (typeof window.pythsolDeploy !== "function") {
+    show("The deploy script did not load.", "on-err");
+    return;
+  }
+  buttons.forEach((button) => {
+    if (button) {
+      button.disabled = true;
+    }
+  });
+  out.setAttribute("aria-busy", "true");
+  show("Connecting the wallet…", "on-info");
+  try {
+    const binary = Uint8Array.from(atob(lastBuild.so_base64), (char) => char.charCodeAt(0));
+    const result = await window.pythsolDeploy(binary, lastBuild.idl || "", (line) => {
+      show(line, "on-info");
+    });
+    const text =
+      "Deployed to Devnet\nprogram " +
+      result.programId +
+      "\n" +
+      result.explorer +
+      (result.idlSha256 ? "\nIDL sha256 " + result.idlSha256 : "") +
+      "\n\nThe IDL is in the IDL tab. The deploy transaction memo records that hash.";
+    cursor = text;
+    show(text, "on-ok");
+    flash("deploy", "\u2713 Devnet");
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    show("Deploy stopped.\n" + message, "on-err");
+  } finally {
+    out.removeAttribute("aria-busy");
+    buttons.forEach((button) => {
+      if (button) {
+        button.disabled = false;
+      }
+    });
+  }
 });
 
 fetch("/healthz")
   .then((response) => response.json())
   .then((health) => {
-    if (!health.compile) {
-      const button = document.getElementById("compile");
+    const button = document.getElementById("compile");
+    if (health.compileUrl) {
+      compileEndpoint = health.compileUrl;
+      button.hidden = false;
+    } else if (!health.compile) {
       button.hidden = true;
     }
   })

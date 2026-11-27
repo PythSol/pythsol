@@ -7,9 +7,10 @@ A short pointer is `AGENTS.md` at the repo root.
 
 ## Blocked on the user
 
-1. **Render full compile** — needs a payment card at
-   <https://dashboard.render.com/billing>; then run
-   `Spikes/tools/render-service.ps1`.
+1. **Paid always-on compile** — the free Render service is live at
+   `https://pythsol-playground.onrender.com` (`srv-dc4gg1k9v7es73et58kg`).
+   It sleeps after idle. A starter/standard instance needs a card at
+   <https://dashboard.render.com/billing>; the API returns 402 without one.
 2. **Push-to-deploy** — the root Vercel build is verified. Connect GitHub to
    the Vercel account, then run `vercel git connect --scope
    rehmandakat67-3497`.
@@ -26,7 +27,7 @@ A short pointer is `AGENTS.md` at the repo root.
 - [x] LiteSVM tests for all six examples (counter, ledger, vault, escrow, multisig, poll) and the purse fixture
 - [x] Fixed-range list comprehensions (`[x for i in range(4)]` → `FixedArray`)
 - [x] `pythsol test`, build cache, wallet, faucet, deploy, port, verify, profile
-- [x] Hosted playground, browser check and emit: live at `https://www.pythsol.com/playground`; check and emit are served as serverless Python, compile answers 403 with Docker guidance
+- [x] Hosted playground: live at `https://www.pythsol.com/playground`. Check and emit are serverless. Compile posts to `https://pythsol-playground.onrender.com`. Deploy to Devnet is in the browser. Vercel `/v1/compile` stays 403.
 - [x] Hosted docs: live under `/docs` of the same project (`https://www.pythsol.com/docs`), Starlight `base: /docs`
 - [x] `pythsol.com` and `www.pythsol.com` are live (verified 2026-11-02): domain at NameCheap, DNS on Cloudflare, apex A → `216.198.79.1`, `www` CNAME → `4ef91b6d76096047.vercel-dns-017.com`
 - [x] `Vec[T, N]`, fixed-width data enums, PDA lamport moves
@@ -53,10 +54,11 @@ test, or a live URL. Details and blockers live in `docs/HANDOFF.md`.
    - [x] every playground asset is force-included; `tests/test_packaging.py`
    - [x] `twine upload`; fresh venv `pip install pythsol` and
      `pip install "pythsol[test]"`; `pythsol test` passed
-2. **Hosted full compile (Render)** — staged, blocked on the Render billing
-   card. Then run `Spikes/tools/render-service.ps1`.
-3. **Deploy-to-Devnet button** — after Render is live; browser wallet,
-   devnet RPC, program + IDL.
+2. **Hosted full compile (Render)** — live on the free instance
+   `https://pythsol-playground.onrender.com`. The playground posts there.
+   A paid plan still needs a billing card (API 402).
+3. **Deploy-to-Devnet button** — playground Deploy, browser wallet, Devnet
+   RPC, upgradeable loader, IDL sha256 memo. Mainnet is not offered.
 4. **Compiler gaps** — `[expr for i in range(<int>)]` now lowers to a
    `FixedArray[T, N]` local (`tests/test_listcomp.py`, including a LiteSVM
    run). PDA-signed `system_transfer` already uses `rt_move_lamports`
@@ -103,7 +105,7 @@ Live as of 2026-11-01, last verified 2026-11-03 - **one Vercel project, one doma
 | `/playground` | Editor: check + show C (serverless Python) |
 | `/docs`, `/docs/...` | Starlight docs build (`web/docs`, `base: /docs`) |
 | `/v1/check`, `/v1/emit` | Browser diagnostics / generated C, IDL, client |
-| `/v1/compile` | 403 with Docker guidance (compile needs the SBF toolchain) |
+| `/v1/compile` | 403 on Vercel. The playground posts to the Render compile host |
 | `/healthz`, `/examples*` | Health, init templates |
 
 - Live on **`https://www.pythsol.com`** (verified 2026-11-03: domain at
@@ -118,11 +120,9 @@ Live as of 2026-11-01, last verified 2026-11-03 - **one Vercel project, one doma
   verified; it waits on the Vercel account's GitHub connection for
   push-to-deploy. New deployments need the SSO
   protection toggle only once per project (`Spikes/tools/unprotect-pythsol.ps1`).
-- Full-compile container playground: **Render** — blocked on a payment card
-  at <https://dashboard.render.com/billing>; the create-service script is
-  `Spikes/tools/render-service.ps1` (type `web_service`, repo
-  `https://github.com/PythSol/pythsol`, branch `main`, Dockerfile
-  `deploy/Dockerfile`, health check `/healthz`, plan `starter`).
+- Full-compile container: **Render** free instance
+  `https://pythsol-playground.onrender.com` (`srv-dc4gg1k9v7es73et58kg`).
+  A paid plan needs a card at <https://dashboard.render.com/billing>.
 
 Deploy notes and traps: `docs/guides/hosting.md`.
 

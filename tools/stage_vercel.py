@@ -26,6 +26,7 @@ UI_FILES = (
     "docs.html",
     "app.css",
     "app.js",
+    "deploy.js",
     "site.css",
     "favicon.svg",
     "favicon.ico",

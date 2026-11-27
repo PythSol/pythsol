@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import tempfile
 import time
 from collections.abc import Callable
@@ -30,6 +31,34 @@ _SECRET_KEYS = {
 }
 _LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 _ASSETS = Path(__file__).resolve().parent
+#: Public compile host. The site posts `/v1/compile` here from the browser.
+_COMPILE_HOST = "https://pythsol-playground.onrender.com"
+_PUBLIC_ORIGINS = frozenset(
+    {
+        "https://www.pythsol.com",
+        "https://pythsol.com",
+        "https://pythsol.vercel.app",
+    }
+)
+_CSP = (
+    "default-src 'self'; "
+    "connect-src 'self' https://api.devnet.solana.com "
+    f"{_COMPILE_HOST}; "
+    "img-src 'self' data:"
+)
+
+
+def _allowed_origin(origin: str | None) -> str | None:
+    """Origins that may call this server from the public site."""
+    if not origin:
+        return None
+    if origin in _PUBLIC_ORIGINS:
+        return origin
+    extra = os.environ.get("PYTHSOL_CORS_ORIGINS", "")
+    allowed = {item.strip() for item in extra.split(",") if item.strip()}
+    if origin in allowed:
+        return origin
+    return None
 
 
 class RateLimiter:
@@ -172,7 +201,11 @@ def _send(
     handler.send_response(status)
     handler.send_header("content-type", content_type)
     handler.send_header("content-length", str(len(raw)))
-    handler.send_header("content-security-policy", "default-src 'self'")
+    origin = _allowed_origin(handler.headers.get("Origin"))
+    if origin is not None:
+        handler.send_header("access-control-allow-origin", origin)
+        handler.send_header("vary", "Origin")
+    handler.send_header("content-security-policy", _CSP)
     handler.send_header("cache-control", "no-store")
     if retry_after is not None:
         handler.send_header("retry-after", retry_after)
@@ -199,6 +232,21 @@ def make_handler(
 
         def log_message(self, fmt: str, *args: object) -> None:
             return
+
+        def do_OPTIONS(self) -> None:
+            origin = _allowed_origin(self.headers.get("Origin"))
+            if origin is None:
+                _send(self, 403, {"ok": False, "error": "origin not allowed"})
+                return
+            self.send_response(204)
+            self.send_header("access-control-allow-origin", origin)
+            self.send_header("access-control-allow-methods", "POST, OPTIONS")
+            self.send_header("access-control-allow-headers", "content-type")
+            self.send_header("access-control-max-age", "600")
+            self.send_header("vary", "Origin")
+            self.send_header("content-length", "0")
+            self.send_header("content-security-policy", _CSP)
+            self.end_headers()
 
         def do_GET(self) -> None:
             path = urlparse(self.path).path
@@ -230,6 +278,14 @@ def make_handler(
                     self,
                     200,
                     _asset("app.js"),
+                    content_type="text/javascript; charset=utf-8",
+                )
+                return
+            if path == "/deploy.js":
+                _send(
+                    self,
+                    200,
+                    _asset("deploy.js"),
                     content_type="text/javascript; charset=utf-8",
                 )
                 return

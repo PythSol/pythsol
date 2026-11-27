@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, unquote
 
 from wsgi_common import _json_response, _read_body, _source_of
 
-from pythsol.playground.server import _check, _emit, _examples
+from pythsol.playground.server import _COMPILE_HOST, _check, _emit, _examples
 
 __all__ = ["app"]
 
@@ -25,6 +25,7 @@ _UI_FILES: dict[str, str] = {
     "app.css": "text/css; charset=utf-8",
     "site.css": "text/css; charset=utf-8",
     "app.js": "text/javascript; charset=utf-8",
+    "deploy.js": "text/javascript; charset=utf-8",
     "favicon.svg": "image/svg+xml",
     "favicon.ico": "image/x-icon",
     "favicon-32.png": "image/png",
@@ -73,6 +74,23 @@ def _not_found_404(start_response) -> list[bytes]:
     return [raw]
 
 
+def _compile_origin() -> str:
+    """Where the browser posts a compile. Empty disables the hosted button."""
+    if "PYTHSOL_COMPILE_ORIGIN" in os.environ:
+        return os.environ["PYTHSOL_COMPILE_ORIGIN"].strip().rstrip("/")
+    return _COMPILE_HOST
+
+
+def _playground_csp(origin: str) -> str:
+    host = origin or _COMPILE_HOST
+    return (
+        "default-src 'self'; "
+        "connect-src 'self' https://api.devnet.solana.com "
+        f"{host}; "
+        "img-src 'self' data:"
+    )
+
+
 def _serve_ui(start_response, rel: str) -> list[bytes]:
     ctype = _UI_FILES.get(rel)
     if ctype is None:
@@ -84,14 +102,14 @@ def _serve_ui(start_response, rel: str) -> list[bytes]:
             raw = handle.read()
     except OSError:
         return _not_found_404(start_response)
-    start_response(
-        "200 _",
-        [
-            ("content-type", ctype),
-            ("content-length", str(len(raw))),
-            ("cache-control", "no-store"),
-        ],
-    )
+    headers = [
+        ("content-type", ctype),
+        ("content-length", str(len(raw))),
+        ("cache-control", "no-store"),
+    ]
+    if rel == "playground.html":
+        headers.append(("content-security-policy", _playground_csp(_compile_origin())))
+    start_response("200 _", headers)
     return [raw]
 
 
@@ -167,15 +185,15 @@ def app(environ, start_response):
         return _serve_ui(start_response, _PAGE_ROUTES[path])
 
     if path == "/healthz":
-        return _json_response(
-            start_response,
-            200,
-            {
-                "ok": True,
-                "compile": False,
-                "note": "compile runs on a machine with the SBF tools (pythsol build / Docker)",
-            },
-        )
+        origin = _compile_origin()
+        body = {
+            "ok": True,
+            "compile": bool(origin),
+            "note": "check and emit run here; compile runs on the SBF host",
+        }
+        if origin:
+            body["compileUrl"] = origin + "/v1/compile"
+        return _json_response(start_response, 200, body)
 
     if path.startswith("/v1/check"):
         payload, error = _read_body(environ)

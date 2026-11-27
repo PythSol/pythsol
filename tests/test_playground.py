@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import base64
 import json
+import shutil
+import subprocess
 import threading
+import urllib.error
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -69,6 +72,11 @@ def test_playground_check_emit_and_rejects_secrets(playground: str) -> None:
     editor_status, editor = _get(playground + "/playground")
     assert editor_status == 200
     assert b'<script src="/app.js">' in editor or b'<script src="/app.js"></script>' in editor
+    assert b'id="deploy"' in editor
+    assert b'src="/deploy.js"' in editor
+    deploy_status, deploy_js = _get(playground + "/deploy.js")
+    assert deploy_status == 200
+    assert b"pythsolDeploy" in deploy_js
     assert b'href="/app.css"' in editor
     docs_status, docs = _get(playground + "/docs")
     assert docs_status == 200
@@ -220,6 +228,86 @@ def test_public_mode_checks_and_refuses_compile() -> None:
     finally:
         httpd.shutdown()
         thread.join(timeout=5)
+
+
+def test_public_site_origin_may_call_compile() -> None:
+    """The hosted site posts compile cross-origin. Other origins stay browser-blocked."""
+    httpd = bind("127.0.0.1", 0, RateLimiter(30), public=True, allow_compile=True)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    host, port = httpd.server_address
+    base = f"http://{host}:{port}"
+    try:
+        request = Request(
+            base + "/v1/compile",
+            data=b'{"source":"x = 1\\n","filename":"bad.py"}',
+            headers={
+                "content-type": "application/json",
+                "Origin": "https://www.pythsol.com",
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=20) as response:
+                status = int(response.status)
+                allowed = response.headers["access-control-allow-origin"]
+        except urllib.error.HTTPError as exc:
+            status = int(exc.code)
+            allowed = exc.headers["access-control-allow-origin"]
+        assert status == 400
+        assert allowed == "https://www.pythsol.com"
+        options = Request(
+            base + "/v1/compile",
+            headers={
+                "Origin": "https://www.pythsol.com",
+                "Access-Control-Request-Method": "POST",
+            },
+            method="OPTIONS",
+        )
+        with urlopen(options, timeout=10) as response:
+            assert int(response.status) == 204
+            assert response.headers["access-control-allow-origin"] == "https://www.pythsol.com"
+        stranger = Request(
+            base + "/v1/check",
+            data=b'{"source":"x = 1\\n","filename":"bad.py"}',
+            headers={
+                "content-type": "application/json",
+                "Origin": "https://example.com",
+            },
+            method="POST",
+        )
+        with urlopen(stranger, timeout=20) as response:
+            assert response.headers.get("access-control-allow-origin") is None
+    finally:
+        httpd.shutdown()
+        thread.join(timeout=5)
+
+
+def test_loader_write_matches_bincode() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    script = (
+        "import { writeData, deployData, initializeBufferData } "
+        "from './src/pythsol/playground/loader.js';"
+        "const write = writeData(4, new Uint8Array([9, 8]));"
+        "const deploy = deployData(7);"
+        "const init = initializeBufferData();"
+        "const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');"
+        "process.stdout.write(hex(init) + ' ' + hex(write) + ' ' + hex(deploy));"
+    )
+    completed = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert completed.stdout == (
+        "00000000 "
+        "010000000400000002000000000000000908 "
+        "020000000700000000000000"
+    )
 
 
 def test_public_mode_compile_is_an_explicit_opt_in() -> None:

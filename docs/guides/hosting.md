@@ -111,15 +111,19 @@ Traps learned here:
    `api.check:app`; see the entrypoint contract above — `index.py` at
    root fixed it.
 
-## Render (full compile — blocked on billing)
+## Render (full compile)
 
-The service creation body is done (`Spikes/tools/render-service.ps1`):
-`type=web_service`, repo URL `https://github.com/PythSol/pythsol`, branch
-`main`, `dockerfilePath=deploy/Dockerfile`, `healthCheckPath=/healthz`,
-plan `starter`, region `oregon`. The API is reachable and the key is valid;
-creative attempt returns **"Payment information is required"** — add a card
-at <https://dashboard.render.com/billing>, then run the script again.
-Source repo: `github.com/PythSol/pythsol` (branch `main`).
+Live free instance: `https://pythsol-playground.onrender.com`
+(`srv-dc4gg1k9v7es73et58kg`, plan `free`, region `oregon`). `GET /healthz`
+returns `"compile": true`. `POST /v1/compile` returns a base64 `.so`.
+The free instance sleeps after about 15 minutes without traffic; the next
+request wakes it. Creating a `starter` or larger plan returns HTTP 402
+until a card is added at <https://dashboard.render.com/billing>.
+
+The browser on `https://www.pythsol.com` posts to this host. The server
+allows that origin, `https://pythsol.com`, and `https://pythsol.vercel.app`.
+`/v1/compile` on Vercel stays 403. The playground Deploy button signs a
+Devnet upgradeable-loader deploy in the browser wallet.
 
 ## Docker (the reference deploy)
 

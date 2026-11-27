@@ -494,7 +494,7 @@ pythsol build</pre>
             <ul class="minus">
               <li>Not all of Python - no async, no f-strings, no stdlib imports on-chain. Comprehensions must be a fixed-range array initializer.</li>
               <li>Not an interpreter: the site parses and type-checks, it never executes your Python.</li>
-              <li>No in-browser SBF compile — <code>.so</code> builds run where Solana's clang lives (your machine or Docker).</li>
+              <li>Clang does not run in the browser tab. Compile builds the <code>.so</code> on the compile host.</li>
               <li>Not audited yet — a published security audit is still ahead.</li>
             </ul>
           </div>
@@ -522,7 +522,7 @@ pythsol build</pre>
             <div>
               <p class="milestone-status">Shipped · live</p>
               <h3>Playground and docs</h3>
-              <p class="note">The in-browser checker, quickstart, language and accounts pages, and this site.</p>
+              <p class="note">The in-browser checker, hosted <code>.so</code> compile, Devnet deploy from a browser wallet, and this site.</p>
             </div>
           </li>
           <li class="milestone now" aria-current="step">
@@ -590,9 +590,10 @@ pythsol build</pre>
           <p class="note">
             No. The playground sends your source to a checker that parses it
             and reports <code>PSxxxx</code> diagnostics. Emitting C is a pure
-            transformation of the checked AST. Compiling to <code>.so</code>
-            happens only on a machine with the SBF tools — loopback
-            <code>pythsol serve</code>, Docker, or your workstation.
+            transformation of the checked AST. Compile sends the source to the
+            compile host, which runs Solana's clang and returns the
+            <code>.so</code>. Deploy to Devnet then uses your browser wallet.
+            The CLI can still build on your machine.
           </p>
         </details>
         <details>

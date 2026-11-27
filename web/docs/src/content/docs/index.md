@@ -82,5 +82,6 @@ form. Failures are stable codes, never discount signals.
 
 The package version is `0.1.1` and it is published on PyPI
 (`pip install pythsol`). This site is the static build in `dist/`.
-`pythsol serve` on loopback can compile; `pythsol serve --public` checks and
-emits only.
+`pythsol serve` on loopback can compile. `pythsol serve --public` checks and
+emits unless you also pass `--allow-compile`. The public playground compiles
+on the hosted compiler and can deploy that program to Devnet.

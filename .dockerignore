@@ -23,3 +23,9 @@ web/**/.astro/
 tests/
 contrib/
 web/
+brand/
+POSTS/
+docs/
+Spikes/
+*.mp4
+*.wav
