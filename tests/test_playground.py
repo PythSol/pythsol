@@ -288,12 +288,21 @@ def test_loader_write_matches_bincode() -> None:
     if node is None:
         pytest.skip("node is not installed")
     script = (
-        "import { writeData, deployData, initializeBufferData } "
+        "import { writeData, deployData, initializeBufferData, LOADER_PROGRAM_ID } "
         "from './src/pythsol/playground/loader.js';"
         "const write = writeData(4, new Uint8Array([9, 8]));"
         "const deploy = deployData(7);"
         "const init = initializeBufferData();"
         "const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');"
+        "const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';"
+        "let value = 0n;"
+        "for (const char of LOADER_PROGRAM_ID) {"
+        "  const index = alphabet.indexOf(char);"
+        "  if (index < 0) throw new Error('loader id');"
+        "  value = value * 58n + BigInt(index);"
+        "}"
+        "const decoded = (value.toString(16).length + 1) >> 1;"
+        "if (decoded !== 32) throw new Error('loader id is ' + decoded + ' bytes');"
         "process.stdout.write(hex(init) + ' ' + hex(write) + ' ' + hex(deploy));"
     )
     completed = subprocess.run(

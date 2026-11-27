@@ -1,7 +1,7 @@
 // Byte layout for the upgradeable BPF loader. bincode: enum tag is u32,
 // Vec<u8> under serde_bytes is a u64 length plus the bytes, usize is u64.
 
-export const LOADER_PROGRAM_ID = "BPFLoaderUpgradeab1e11111111111111111111";
+export const LOADER_PROGRAM_ID = "BPFLoaderUpgradeab1e11111111111111111111111";
 export const BUFFER_METADATA_SIZE = 37;
 export const PROGRAM_ACCOUNT_SIZE = 36;
 export const PROGRAMDATA_METADATA_SIZE = 45;
