@@ -36,20 +36,35 @@ function readonly(pubkey, signer) {
   return { pubkey, isSigner: signer, isWritable: false };
 }
 
-async function send(connection, tx, extraSigners, wallet) {
-  tx.feePayer = wallet.publicKey;
+async function prepare(connection, tx, extraSigners, payer) {
+  tx.feePayer = payer;
   const latest = await connection.getLatestBlockhash("confirmed");
   tx.recentBlockhash = latest.blockhash;
+  tx.lastValidBlockHeight = latest.lastValidBlockHeight;
   if (extraSigners.length) {
     tx.partialSign(...extraSigners);
   }
-  const signed = await wallet.signTransaction(tx);
+  return tx;
+}
+
+async function signAll(wallet, transactions) {
+  if (transactions.length > 1 && typeof wallet.signAllTransactions === "function") {
+    return wallet.signAllTransactions(transactions);
+  }
+  const signed = [];
+  for (const tx of transactions) {
+    signed.push(await wallet.signTransaction(tx));
+  }
+  return signed;
+}
+
+async function submit(connection, signed) {
   const signature = await connection.sendRawTransaction(signed.serialize());
   await connection.confirmTransaction(
     {
       signature,
-      blockhash: latest.blockhash,
-      lastValidBlockHeight: latest.lastValidBlockHeight,
+      blockhash: signed.recentBlockhash,
+      lastValidBlockHeight: signed.lastValidBlockHeight,
     },
     "confirmed",
   );
@@ -108,17 +123,27 @@ async function deployElf(elfBytes, idlText, report) {
       readonly(payer, false),
     ]),
   );
-  await send(connection, createBuffer, [buffer], wallet);
+  const created = await prepare(connection, createBuffer, [buffer], payer);
+  const [signedCreate] = await signAll(wallet, [created]);
+  await submit(connection, signedCreate);
 
-  report("Writing the program (" + chunks + " transactions). Approve them in the wallet.");
+  report("Writing the program (" + chunks + " transactions). Approve them once in the wallet.");
+  const writeHash = await connection.getLatestBlockhash("confirmed");
+  const writes = [];
   for (let offset = 0; offset < elf.length; offset += WRITE_CHUNK) {
     const chunk = elf.subarray(offset, Math.min(offset + WRITE_CHUNK, elf.length));
     const write = new Transaction().add(
       ix(writeData(offset, chunk), [writable(buffer.publicKey, false), writable(payer, true)]),
     );
-    const at = Math.floor(offset / WRITE_CHUNK) + 1;
-    report("Writing chunk " + at + " of " + chunks + "…");
-    await send(connection, write, [], wallet);
+    write.feePayer = payer;
+    write.recentBlockhash = writeHash.blockhash;
+    write.lastValidBlockHeight = writeHash.lastValidBlockHeight;
+    writes.push(write);
+  }
+  const signedWrites = await signAll(wallet, writes);
+  for (let index = 0; index < signedWrites.length; index += 1) {
+    report("Sending chunk " + (index + 1) + " of " + signedWrites.length + "…");
+    await submit(connection, signedWrites[index]);
   }
 
   report("Deploying to Devnet…");
@@ -156,7 +181,10 @@ async function deployElf(elfBytes, idlText, report) {
       }),
     );
   }
-  await send(connection, deploy, [program], wallet);
+  await submit(
+    connection,
+    (await signAll(wallet, [await prepare(connection, deploy, [program], payer)]))[0],
+  );
   const programId = program.publicKey.toBase58();
   return {
     programId,
