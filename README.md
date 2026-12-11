@@ -2,6 +2,8 @@
 
 Write Solana programs in **typed Python**, compiled to native SBF bytecode — no Rust on your machine.
 
+[Website](https://pythsol.com) · [Playground](https://www.pythsol.com/playground) · [Docs](https://www.pythsol.com/docs) · [X](https://x.com/pythosol) · [PyPI](https://pypi.org/project/pythsol/)
+
 > **Status: compiler through SPL token CPI, plus the local CLI.** `pythsol check`
 > type-checks a typed Python subset. `pythsol build` compiles it to a native
 > SBF `.so`, an Anchor-style IDL, and a solders client. A second build of the
